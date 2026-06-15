@@ -24,7 +24,7 @@ You can find the dataset on [Kaggle](https://www.kaggle.com/datasets/javagarm/fi
 
 Place the CSV file at the path expected by the notebook:
 ```
-/content/sample_data/FIFA19.csv
+./FIFA19.csv
 ```
 (If running locally, update the path in the notebook's loading cell accordingly.)
 
@@ -71,7 +71,7 @@ README.md          ← This file
 ### Local (Jupyter)
 ```bash
 # Clone the repo
-git clone https://github.com/<your-username>/FIFA19-EDA.git
+git clone https://github.com/Piyush-D24/FIFA19-EDA.git
 cd FIFA19-EDA
 
 # Install dependencies
