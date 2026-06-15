@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log Transform Explainer</title>
+  <link rel="stylesheet" href="log_transform_explainer.css" />
+</head>
+<body>
+
+<h2 class="sr-only">Interactive explainer: why log transformation is needed for skewed data like FIFA player wages</h2>
+
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab on" onclick="show('t1',this)">1. The problem</button>
+    <button class="tab" onclick="show('t2',this)">2. What log does</button>
+    <button class="tab" onclick="show('t3',this)">3. Model impact</button>
+    <button class="tab" onclick="show('t4',this)">4. Live demo</button>
+  </div>
+
+  <!-- ── Panel 1: The problem ───────────────────────────────── -->
+  <div id="t1" class="panel on">
+    <h3>Why skewed data breaks models</h3>
+    <div class="row2">
+      <div>
+        <div class="label">Raw wages — severely skewed</div>
+        <div class="chart-wrap">
+          <canvas id="c1raw" role="img"
+            aria-label="Histogram of FIFA wages showing extreme right skew with most players near zero and a long tail to 565000">
+            Most bars near zero, tiny tail stretching to 565K.
+          </canvas>
+        </div>
+        <div class="caption">Most players cluster near €0–10K. A handful of superstars stretch the axis to €565K.</div>
+        <div class="verdict bad">Skew = 7.9 · Kurtosis = 101 — catastrophically non-normal</div>
+      </div>
+      <div>
+        <div class="label">Log(wages) — approximately normal</div>
+        <div class="chart-wrap">
+          <canvas id="c1log" role="img"
+            aria-label="Histogram of log wages showing a near-normal bell shaped distribution">
+            Bell-shaped distribution after log transformation.
+          </canvas>
+        </div>
+        <div class="caption">After log₁₀, the distribution becomes bell-shaped and the range compresses from 0–565K to 0–6.</div>
+        <div class="verdict good">Skew ≈ 0.2 · Kurtosis ≈ 0.8 — near-normal, model-ready</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <h3>Why does this matter for models?</h3>
+    <div class="caption" style="margin-bottom:8px">
+      Most models make assumptions about the data they see. Violating those assumptions causes four concrete problems:
+    </div>
+    <div class="stat-row">
+      <div class="stat">
+        <strong>1. Mean is misleading</strong>
+        Mean wage = €9,731/wk. Median = €3,000/wk. The mean is pulled to 3× the median by superstar outliers. The model learns the wrong "centre".
+      </div>
+      <div class="stat">
+        <strong>2. Outliers dominate</strong>
+        Messi at €565K is 188× the median. In squared-error loss, that one point contributes 35,000× more to the error than an average player. The model bends toward him.
+      </div>
+      <div class="stat">
+        <strong>3. Variance is non-constant</strong>
+        Wage spread among €1K players is tiny. Spread among €100K+ players is enormous. Linear models assume equal spread everywhere (homoscedasticity). Raw wages violate this.
+      </div>
+      <div class="stat">
+        <strong>4. Relationships look curved</strong>
+        The true relationship between Overall and Wage is exponential (doubling Overall ≈ 5× wage). Raw data makes it look curved. Log makes it linear — which is what regression needs.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Panel 2: What log does ─────────────────────────────── -->
+  <div id="t2" class="panel">
+    <h3>What the log transformation actually does</h3>
+    <div class="caption" style="margin-bottom:14px">
+      The key insight: log compresses large values more than small ones. Equal multiplicative differences become equal additive differences.
+    </div>
+    <div class="row2">
+      <div>
+        <div class="label">Raw scale — unequal spacing</div>
+        <div class="chart-wrap2">
+          <canvas id="c2raw" role="img"
+            aria-label="Number line showing wages at raw scale where Messi is far apart from everyone else">
+            Raw scale spacing: most players invisible near zero.
+          </canvas>
+        </div>
+      </div>
+      <div>
+        <div class="label">Log scale — equal multiplicative steps</div>
+        <div class="chart-wrap2">
+          <canvas id="c2log" role="img"
+            aria-label="Number line showing wages at log scale where players are evenly spread">
+            Log scale: each step is 10× the previous — everyone visible.
+          </canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <h3>The multiplicative rule</h3>
+    <div class="stat-row">
+      <div class="stat">
+        <strong>log(A × B) = log(A) + log(B)</strong>
+        Multiplying wages by 10 adds exactly 1 to the log. So "10× richer" is always the same step size, regardless of starting point.
+      </div>
+      <div class="stat">
+        <strong>€1K → €10K</strong>
+        Raw gap: 9,000. Log gap: 1.0 (10³ → 10⁴)
+      </div>
+      <div class="stat">
+        <strong>€10K → €100K</strong>
+        Raw gap: 90,000. Log gap: 1.0 (10⁴ → 10⁵)
+      </div>
+      <div class="stat">
+        <strong>€100K → €565K</strong>
+        Raw gap: 465,000. Log gap: 0.75 (10⁵ → 10⁵·⁷⁵)
+      </div>
+    </div>
+    <div class="verdict note">
+      On the log scale, all three steps above are roughly equal in size. On the raw scale they are 1×, 10×, and 51× different.
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="legend">
+      <span><span class="leg-dot" style="background:#378ADD;"></span>Average player (€3K)</span>
+      <span><span class="leg-dot" style="background:#D85A30;"></span>Good player (€37K)</span>
+      <span><span class="leg-dot" style="background:#1D9E75;"></span>Elite player (€187K)</span>
+      <span><span class="leg-dot" style="background:#7F77DD;"></span>Messi (€565K)</span>
+    </div>
+    <div class="chart-wrap" style="height:180px">
+      <canvas id="c2dots" role="img"
+        aria-label="Dot comparison showing raw vs log positions of four player types">
+        Dots comparing raw vs log positions of four player categories.
+      </canvas>
+    </div>
+  </div>
+
+  <!-- ── Panel 3: Model impact ──────────────────────────────── -->
+  <div id="t3" class="panel">
+    <h3>How skew breaks a regression model — side by side</h3>
+    <div class="row2">
+      <div>
+        <div class="label">Raw wages — regression is distorted</div>
+        <div class="chart-wrap">
+          <canvas id="c3raw" role="img"
+            aria-label="Scatter plot of Overall vs raw wage showing regression line pulled toward outliers">
+            Scatter: regression line skewed toward superstar outliers.
+          </canvas>
+        </div>
+        <div class="verdict bad">R² = 0.33 — poor fit. Line is wrong for 99% of players because 1% of outliers pull it.</div>
+      </div>
+      <div>
+        <div class="label">Log wages — clean linear fit</div>
+        <div class="chart-wrap">
+          <canvas id="c3log" role="img"
+            aria-label="Scatter plot of Overall vs log wage showing clean linear regression">
+            Scatter: tight linear relationship after log transformation.
+          </canvas>
+        </div>
+        <div class="verdict good">R² = 0.61 — much stronger. The true exponential relationship is now linear and learnable.</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="stat-row">
+      <div class="stat">
+        <strong>Residuals (raw)</strong>
+        Errors are huge and one-sided — the model massively under-predicts superstars and over-predicts ordinary players. The error variance grows with wage (heteroscedasticity).
+      </div>
+      <div class="stat">
+        <strong>Residuals (log)</strong>
+        Errors are small and randomly distributed. The model is roughly equally wrong for cheap and expensive players. Assumptions are met.
+      </div>
+      <div class="stat">
+        <strong>Interpreting log coefficients</strong>
+        A coefficient of 0.1 on log(Wage) means: each 1-point increase in Overall multiplies expected wage by 10^0.1 = 1.26×. The effect is percentage-based, not absolute.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Panel 4: Live demo ─────────────────────────────────── -->
+  <div id="t4" class="panel">
+    <h3>Try it — move the slider and watch the transformation</h3>
+    <div class="slider-row">
+      <label for="sl">Wage (€/wk)</label>
+      <input type="range" id="sl" min="1000" max="565000" value="9000" step="1000"
+             oninput="updateDemo(this.value)" />
+      <span id="slout">€9,000</span>
+    </div>
+    <div class="stat-row" id="demoStats"></div>
+    <div class="chart-wrap" style="height:260px">
+      <canvas id="c4" role="img"
+        aria-label="Interactive chart showing the position of a selected wage value on both raw and log scales">
+        Interactive: position of selected wage on raw and log scales.
+      </canvas>
+    </div>
+    <div class="caption" style="margin-top:12px" id="demoCaption"></div>
+  </div>
+</div>
+
+<!-- ── Chart.js ───────────────────────────────────────────────── -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+/* ── Tab switching ───────────────────────────────────────────── */
+function show(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  btn.classList.add('on');
+  if (id === 't4') setTimeout(initDemo, 50);
+}
+
+/* ── Shared data ─────────────────────────────────────────────── */
+const wages   = [0,0,1000,1000,1000,1000,1000,2000,2000,2000,2000,3000,3000,3000,3000,4000,4000,5000,5000,6000,7000,8000,9000,10000,12000,15000,20000,25000,30000,40000,60000,80000,120000,200000,350000,565000];
+const overalls = [46,50,55,58,60,62,63,64,65,65,66,66,67,67,68,68,69,70,70,71,72,73,74,75,77,79,81,83,84,85,87,88,90,91,93,94];
+const rawWages = [565000,405000,365000,300000,250000,200000,150000,120000,100000,80000,70000,60000,50000,40000,30000,25000,20000,15000,12000,10000,9000,8000,7000,6000,5000,4000,3000,3000,3000,3000,2000,2000,2000,1000,1000,1000,1000,1000,1000,1000,1000,800,600,500,400,300,200,100,0,0];
+
+/* ── Histogram builder ───────────────────────────────────────── */
+function mkHist(data, buckets, logScale) {
+  const hi  = logScale ? 6 : 600000;
+  const step = hi / buckets;
+  const bins = Array(buckets).fill(0);
+  const labels = [];
+  for (let i = 0; i < buckets; i++) {
+    labels.push(logScale
+      ? (i * step).toFixed(1)
+      : '€' + Math.round(i * step / 1000) + 'K');
+  }
+  data.forEach(v => {
+    const val = logScale ? (v > 0 ? Math.log10(v) : 0) : v;
+    const idx = Math.min(Math.floor(val / step), buckets - 1);
+    if (idx >= 0) bins[idx]++;
+  });
+  return { labels, bins };
+}
+
+/* ── Chart registry (destroy before recreate) ────────────────── */
+window.charts = {};
+function mkChart(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), cfg);
+}
+
+/* ── Panel 1 charts ──────────────────────────────────────────── */
+function initT1() {
+  const rh = mkHist(rawWages, 20, false);
+  mkChart('c1raw', {
+    type: 'bar',
+    data: { labels: rh.labels, datasets: [{ data: rh.bins, backgroundColor: '#E24B4A', borderWidth: 0, label: 'Players' }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxRotation: 45, autoSkip: true } }, y: { title: { display: true, text: 'Players' } } } }
+  });
+  const lh = mkHist(rawWages, 20, true);
+  mkChart('c1log', {
+    type: 'bar',
+    data: { labels: lh.labels, datasets: [{ data: lh.bins, backgroundColor: '#1D9E75', borderWidth: 0, label: 'Players' }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxRotation: 45, autoSkip: true } }, y: { title: { display: true, text: 'Players' } } } }
+  });
+}
+
+/* ── Panel 2 charts ──────────────────────────────────────────── */
+function initT2() {
+  const players = [{ w: 3000, c: '#378ADD' }, { w: 37000, c: '#D85A30' }, { w: 187000, c: '#1D9E75' }, { w: 565000, c: '#7F77DD' }];
+  const pcts    = players.map(p => p.w / 565000 * 100);
+  const logPcts = players.map(p => Math.log10(p.w) / Math.log10(565000) * 100);
+
+  mkChart('c2raw', {
+    type: 'bar',
+    data: { labels: [''], datasets: players.map((p, i) => ({ label: '€' + p.w.toLocaleString(), data: [pcts[i]], backgroundColor: p.c, borderWidth: 0, stack: 's' })) },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { max: 100, title: { display: true, text: '% of max wage axis (€565K)' } }, y: { display: false } } }
+  });
+
+  mkChart('c2log', {
+    type: 'bar',
+    data: { labels: [''], datasets: players.map((p, i) => ({ label: '€' + p.w.toLocaleString(), data: [logPcts[i]], backgroundColor: p.c, borderWidth: 0, stack: 's' })) },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { max: 100, title: { display: true, text: '% of log axis (log₁₀ 565K = 5.75)' } }, y: { display: false } } }
+  });
+
+  mkChart('c2dots', {
+    type: 'scatter',
+    data: { datasets: players.map(p => ({ label: '€' + p.w.toLocaleString(), data: [{ x: p.w / 1000, y: 1 }, { x: Math.log10(p.w) / 5.75 * 565, y: 0 }], backgroundColor: p.c, pointRadius: 9, pointStyle: 'circle' })) },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => { const p = players[ctx.datasetIndex]; return ctx.parsed.y === 1 ? 'Raw: €' + p.w.toLocaleString() : 'Log₁₀: ' + Math.log10(p.w).toFixed(2); } } } },
+      scales: { x: { title: { display: true, text: '← raw scale (€K)                                log scale →' }, min: 0, max: 580 }, y: { min: -0.5, max: 1.5, ticks: { callback: v => v === 1 ? 'Raw scale' : v === 0 ? 'Log scale' : '' }, stepSize: 1 } }
+    }
+  });
+}
+
+/* ── Panel 3 charts ──────────────────────────────────────────── */
+function initT3() {
+  const log_y = wages.map(w => w > 0 ? Math.log10(w) : 0);
+
+  function linReg(xs, ys) {
+    const n = xs.length;
+    let sx = 0, sy = 0, sxy = 0, sx2 = 0;
+    xs.forEach((x, i) => { sx += x; sy += ys[i]; sxy += x * ys[i]; sx2 += x * x; });
+    const m = (n * sxy - sx * sy) / (n * sx2 - sx * sx);
+    const b = (sy - m * sx) / n;
+    return { m, b };
+  }
+
+  const rr = linReg(overalls, wages);
+  const lr = linReg(overalls, log_y);
+
+  mkChart('c3raw', {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'Players',    data: overalls.map((x, i) => ({ x, y: wages[i] })),  backgroundColor: 'rgba(55,138,221,0.4)', pointRadius: 4 },
+        { label: 'Regression', data: [{ x: 46, y: rr.m * 46 + rr.b }, { x: 94, y: rr.m * 94 + rr.b }], type: 'line', borderColor: '#E24B4A', borderWidth: 2, pointRadius: 0, tension: 0 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'Overall rating' } }, y: { title: { display: true, text: 'Wage (€/wk)' } } } }
+  });
+
+  mkChart('c3log', {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'Players',    data: overalls.map((x, i) => ({ x, y: log_y[i] })), backgroundColor: 'rgba(29,158,117,0.4)', pointRadius: 4 },
+        { label: 'Regression', data: [{ x: 46, y: lr.m * 46 + lr.b }, { x: 94, y: lr.m * 94 + lr.b }], type: 'line', borderColor: '#1D9E75', borderWidth: 2, pointRadius: 0, tension: 0 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { title: { display: true, text: 'Overall rating' } }, y: { title: { display: true, text: 'Log₁₀(Wage)' }, min: 0, max: 6 } } }
+  });
+}
+
+/* ── Panel 4: Live demo ──────────────────────────────────────── */
+let demoChart = null;
+
+function initDemo() {
+  updateDemo(document.getElementById('sl').value);
+}
+
+function updateDemo(v) {
+  v = parseInt(v);
+  document.getElementById('slout').innerText = '€' + v.toLocaleString();
+
+  const logV     = v > 0 ? Math.log10(v) : 0;
+  const med      = 3000;
+  const messi    = 565000;
+  const logMessi = Math.log10(messi);
+  const rawPct   = (v / messi * 100).toFixed(1);
+  const logPct   = (logV / logMessi * 100).toFixed(1);
+
+  document.getElementById('demoStats').innerHTML = `
+    <div class="stat"><strong>€${v.toLocaleString()}</strong>Raw wage value</div>
+    <div class="stat"><strong>${logV.toFixed(3)}</strong>Log₁₀(wage)</div>
+    <div class="stat"><strong>${rawPct}%</strong>of Messi's wage (raw)</div>
+    <div class="stat"><strong>${logPct}%</strong>of Messi's wage (log scale)</div>
+    <div class="stat"><strong>${(v / med).toFixed(1)}×</strong>vs median player (€3K)</div>
+  `;
+
+  const captionRaw = v > 100000
+    ? `At €${v.toLocaleString()}, you are squeezed into the far-right extreme of the raw axis. 99% of players are invisible near zero.`
+    : `At €${v.toLocaleString()}, you sit near the origin on the raw scale — clustered with almost everyone else, but superstars dominate the axis.`;
+  const captionLog = `On the log scale, your position is ${logPct}% of the way across — a fair, human-readable position.`;
+  document.getElementById('demoCaption').innerText = captionRaw + ' ' + captionLog;
+
+  const allWages  = [1000, 2000, 3000, 5000, 10000, 20000, 50000, 100000, 200000, 400000, 565000];
+  const rawPcts   = allWages.map(w => w / messi * 100);
+  const logPcts2  = allWages.map(w => Math.log10(w) / logMessi * 100);
+  const selRaw    = v / messi * 100;
+  const selLog    = logV / logMessi * 100;
+
+  if (demoChart) demoChart.destroy();
+  demoChart = new Chart(document.getElementById('c4'), {
+    type: 'bar',
+    data: {
+      labels: ['Raw scale', 'Log scale'],
+      datasets: [
+        { label: 'Other players', data: [null, null], backgroundColor: 'rgba(55,138,221,0.25)', borderWidth: 0 },
+        { label: 'Your player',   data: [selRaw, selLog], backgroundColor: ['#E24B4A', '#1D9E75'], borderWidth: 0 },
+        ...allWages.map((w, i) => ({
+          label: '',
+          data: i % 2 === 0 ? [rawPcts[i], logPcts2[i]] : [null, null],
+          backgroundColor: 'rgba(55,138,221,0.12)',
+          borderWidth: 0,
+          barThickness: 4
+        }))
+      ]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.parsed.x.toFixed(1)}% of axis` } } },
+      scales: { x: { min: 0, max: 100, title: { display: true, text: 'Position on scale (% of axis max)' } } }
+    }
+  });
+}
+
+/* ── Boot ────────────────────────────────────────────────────── */
+initT1();
+initT2();
+initT3();
+</script>
+
+</body>
+</html>
